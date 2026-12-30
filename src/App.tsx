@@ -4,6 +4,11 @@ import { preloadAllPortraits } from './components/celebration/utils/generatePort
 import { curtainConfig } from './components/curtain/curtainConfig';
 import TheatreCurtain from './components/curtain/TheatreCurtain';
 import IntroGate from './components/IntroGate';
+import {
+  isCelebrationAudioUnlocked,
+  preloadCelebrationAudio,
+  unlockCelebrationAudio,
+} from './components/celebration/utils/celebrationAudio';
 import { wishContent } from './content';
 import { trackVisit } from './utils/trackVisit';
 
@@ -50,10 +55,28 @@ export default function App() {
 
   useEffect(() => {
     trackVisit();
+    preloadCelebrationAudio();
     preloadAllPortraits().catch(() => {
       // Handled gracefully if a portrait fails to decode
     });
+
+    // Unlock audio on the very first touch/click/key anywhere (curtain, teddy, Open, or sky)
+    const onGesture = () => {
+      unlockCelebrationAudio();
+      if (isCelebrationAudioUnlocked()) {
+        window.removeEventListener('pointerdown', onGesture);
+        window.removeEventListener('touchstart', onGesture);
+        window.removeEventListener('keydown', onGesture);
+      }
+    };
+    window.addEventListener('pointerdown', onGesture, { passive: true });
+    window.addEventListener('touchstart', onGesture, { passive: true });
+    window.addEventListener('keydown', onGesture);
+
     return () => {
+      window.removeEventListener('pointerdown', onGesture);
+      window.removeEventListener('touchstart', onGesture);
+      window.removeEventListener('keydown', onGesture);
       if (replayTimerRef.current !== null) {
         window.clearTimeout(replayTimerRef.current);
       }

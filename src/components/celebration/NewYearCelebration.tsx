@@ -14,6 +14,12 @@ import ParticlePortrait from './ParticlePortrait';
 import ParticleTypography from './ParticleTypography';
 import StarField from './StarField';
 import {
+  playCelebrationSound,
+  preloadCelebrationAudio,
+  stopCelebrationSound,
+  unlockCelebrationAudio,
+} from './utils/celebrationAudio';
+import {
   getCachedPortraitSet,
   type ParticleCloudData,
 } from './utils/generatePortraitParticles';
@@ -134,6 +140,8 @@ export default function NewYearCelebration({
 
   const glowRef = useRef<HTMLDivElement>(null);
   const envLightRef = useRef<EnvLightState>({ r: 0.45, g: 0.35, b: 0.85, strength: 0 });
+  const lastAudioCycleRef = useRef(-1);
+  const lastBurstTriggerRef = useRef(burstTrigger);
 
   const animRef = useRef<CelebrationAnimState>({
     time: 0,
@@ -163,6 +171,23 @@ export default function NewYearCelebration({
     cameraPush: 0,
   });
 
+  useEffect(() => {
+    preloadCelebrationAudio();
+  }, []);
+
+  // Replay sound on the footer "Launch more fireworks" trigger when inside a portrait hold
+  useEffect(() => {
+    if (burstTrigger === lastBurstTriggerRef.current) return;
+    lastBurstTriggerRef.current = burstTrigger;
+    if (
+      opened &&
+      celebrationConfig.audio.playOnManualFirework &&
+      animRef.current.phase === 'PORTRAIT_HOLD'
+    ) {
+      unlockCelebrationAudio();
+      playCelebrationSound();
+    }
+  }, [burstTrigger, opened]);
   useEffect(() => {
     const onResize = () => setViewport({ w: window.innerWidth, h: window.innerHeight });
     window.addEventListener('resize', onResize);
@@ -331,6 +356,19 @@ export default function NewYearCelebration({
             state.holdElapsed >= fw.portraitRevealDelay &&
             state.holdDuration - state.holdElapsed > fw.stopBeforeMorph
           : true;
+
+      // Play Lucky1.mp3 once per portrait reveal right as fireworks begin (silent during sphere/morph)
+      if (
+        celebrationConfig.audio.enabled &&
+        state.phase === 'PORTRAIT_HOLD' &&
+        state.fireworksActive &&
+        state.holdCycleKey !== lastAudioCycleRef.current
+      ) {
+        if (celebrationConfig.audio.playOnEveryPortraitCycle || lastAudioCycleRef.current === -1) {
+          lastAudioCycleRef.current = state.holdCycleKey;
+          playCelebrationSound();
+        }
+      }
       state.cameraPush = smooth01(tCloudEnd, tGreetEnd, simT);
 
       // Update soft radial atmospheric glow reacted to active fireworks (zero React re-renders!)
@@ -374,8 +412,21 @@ export default function NewYearCelebration({
       };
     }
 
+    // Unlock audio on tap/key if entered via the 8s auto-open without a prior gesture
+    const onFirstGesture = () => unlockCelebrationAudio();
+    const onVisibility = () => {
+      if (document.hidden) stopCelebrationSound();
+    };
+    window.addEventListener('pointerdown', onFirstGesture, { passive: true });
+    window.addEventListener('keydown', onFirstGesture);
+    document.addEventListener('visibilitychange', onVisibility);
+
     return () => {
       window.cancelAnimationFrame(rafId);
+      window.removeEventListener('pointerdown', onFirstGesture);
+      window.removeEventListener('keydown', onFirstGesture);
+      document.removeEventListener('visibilitychange', onVisibility);
+      stopCelebrationSound();
       if (import.meta.env.DEV) {
         delete (window as unknown as Record<string, unknown>).__celebSeek;
       }
@@ -388,7 +439,15 @@ export default function NewYearCelebration({
   return (
     <section
       onClick={() => {
-        if (opened) setLocalBurst((n) => n + 1);
+        if (!opened) return;
+        unlockCelebrationAudio();
+        if (
+          celebrationConfig.audio.playOnManualFirework &&
+          animRef.current.phase === 'PORTRAIT_HOLD'
+        ) {
+          playCelebrationSound();
+        }
+        setLocalBurst((n) => n + 1);
       }}
       className="relative flex h-[100dvh] w-full flex-col items-center justify-end overflow-hidden bg-[linear-gradient(180deg,#020410_0%,#05091C_28%,#0B1030_56%,#160D32_80%,#241044_100%)]"
     >

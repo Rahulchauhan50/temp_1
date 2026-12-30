@@ -5,6 +5,7 @@ import {
   type CSSProperties,
   type PointerEvent,
 } from 'react';
+import { unlockCelebrationAudio } from '../celebration/utils/celebrationAudio';
 import OpenButtonEffects from './OpenButtonEffects';
 import { portalConfig } from './transitionConfig';
 import {
@@ -183,7 +184,10 @@ export default function OpenButton({
     if (disabled || activated) return;
     const geo = computeGeometry();
     if (!geo) return;
-    if (fromUser) navigator.vibrate?.([20, 40, 20]);
+    if (fromUser) {
+      navigator.vibrate?.([20, 40, 20]);
+      unlockCelebrationAudio();
+    }
     onActivate(geo);
   };
   triggerRef.current = triggerActivate;

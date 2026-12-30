@@ -241,4 +241,12 @@ export const celebrationConfig = {
       ['#FF304F', '#FFD447', '#24F58B', '#22BFFF', '#A855F7', '#FF3EA5'], // Rainbow
     ],
   },
+
+  audio: {
+    enabled: true,
+    src: 'Lucky1.mp3',
+    volume: 1.0,
+    playOnEveryPortraitCycle: true,
+    playOnManualFirework: true,
+  },
 };
